@@ -1,0 +1,11 @@
+{
+  "name": "vayudrishti",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VayuDrishti — India Air Quality Machine Learning Intelligence Dashboard (Vercel-only deployment)",
+  "scripts": {
+    "dev": "cd frontend && npm run dev",
+    "build": "cd frontend && npm run build",
+    "preview": "cd frontend && npm run preview"
+  }
+}

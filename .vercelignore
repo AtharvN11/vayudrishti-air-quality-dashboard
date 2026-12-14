@@ -1,0 +1,13 @@
+backend/
+data/
+dataset/
+scripts/
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+*.csv
+*.parquet
+node_modules/
+frontend/node_modules/
+frontend/dist/

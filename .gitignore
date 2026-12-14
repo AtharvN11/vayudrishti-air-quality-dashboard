@@ -1,0 +1,31 @@
+# Dependencies & Environments
+node_modules/
+frontend/node_modules/
+.venv/
+backend/.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+backend/.pytest_cache/
+
+# Environment & Local Databases / Caches
+.env
+**/.env
+*.db
+cache/
+backend/cache/
+dist/
+frontend/dist/
+frontend/tsconfig.tsbuildinfo
+
+# Large Raw Hourly Datasets (Excluded from Git & Vercel)
+dataset/
+station_hour.csv
+city_hour.csv
+station_day.csv
+stations.csv
+backend/data/full/*.csv
+backend/data/full/*.CSV
+backend/data/full/*.parquet
+backend/saved_models/
