@@ -97,17 +97,17 @@ export function App() {
     window.localStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
 
-  // Initial fast load: summary + leaderboard first, then daily_records asynchronously
+  // Initial fast load: /api/summary + /api/metrics?module=leaderboard first, then daily_records asynchronously
   useEffect(() => {
     let cancelled = false;
-    Promise.all([loadSummaryBundle(), loadLeaderboard(filters.mode)])
+    Promise.all([loadSummaryBundle(filters.mode), loadLeaderboard(filters.mode)])
       .then(([sumRes, lbRes]) => {
         if (cancelled) return;
         setSummaryBundle(sumRes);
         setLeaderboard(lbRes);
       })
       .catch((err) => {
-        if (!cancelled) setErrorMsg(err?.message || 'Failed to load precomputed JSON results');
+        if (!cancelled) setErrorMsg(err?.message || 'Failed to load /api summary or metrics');
       });
 
     if (!allDailyRows) {
@@ -172,7 +172,7 @@ export function App() {
     };
   }, [activeTab, filters.mode, regressionData, classificationData, knnData, svmData, kmeansData, nbData, dtData, featImpData]);
 
-  const summary: DailySummary | null = summaryBundle ? summaryBundle[filters.mode] || summaryBundle.full : null;
+  const summary: DailySummary | null = summaryBundle ? summaryBundle.summary || null : null;
 
   // Client-side filtering over city_day.csv daily rows
   const filteredRows = useMemo(() => {

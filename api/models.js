@@ -1,11 +1,22 @@
 const fs = require('fs');
 const path = require('path');
 
+function resolveResultsFile(filename) {
+  const candidates = [
+    path.resolve(__dirname, '..', 'public', 'results', filename),
+    path.join(process.cwd(), 'public', 'results', filename),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return candidates[0];
+}
+
 module.exports = function handler(req, res) {
   try {
     const mode = req.query?.mode === 'sample' ? 'sample' : 'full';
-    const lbPath = path.join(process.cwd(), 'public', 'results', 'leaderboard.json');
-    const wPath = path.join(process.cwd(), 'public', 'results', 'model_weights.json');
+    const lbPath = resolveResultsFile('leaderboard.json');
+    const wPath = resolveResultsFile('model_weights.json');
     const lb = JSON.parse(fs.readFileSync(lbPath, 'utf8'))[mode];
     const weights = JSON.parse(fs.readFileSync(wPath, 'utf8'))[mode];
 

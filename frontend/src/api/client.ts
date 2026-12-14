@@ -6,40 +6,71 @@ import type {
   ModeType,
 } from '../types/dashboard';
 
-const jsonCache = new Map<string, Promise<any>>();
+const cache = new Map<string, Promise<any>>();
 
-function fetchResultJson<T = any>(filename: string): Promise<T> {
-  if (!jsonCache.has(filename)) {
-    const p = fetch(`/results/${filename}`).then((res) => {
-      if (!res.ok) throw new Error(`Failed to load /results/${filename} (HTTP ${res.status})`);
-      return res.json();
-    });
-    jsonCache.set(filename, p);
+function fetchCached<T = any>(url: string, fallbackUrl?: string): Promise<T> {
+  const key = `${url}|${fallbackUrl || ''}`;
+  if (!cache.has(key)) {
+    const p = fetch(url)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const ct = res.headers.get('content-type') || '';
+        if (!ct.includes('application/json')) throw new Error('Non-JSON response');
+        return res.json();
+      })
+      .catch(async (err) => {
+        if (fallbackUrl) {
+          const fb = await fetch(fallbackUrl);
+          if (fb.ok) return fb.json();
+        }
+        throw err;
+      });
+    cache.set(key, p);
   }
-  return jsonCache.get(filename)!;
+  return cache.get(key)!;
 }
 
-export async function loadSummaryBundle(): Promise<{
-  generated_at: string;
-  full: DailySummary;
-  sample: DailySummary;
+export async function loadSummaryBundle(mode: ModeType): Promise<{
+  generated_at?: string;
+  summary: DailySummary;
   data_dictionary: any[];
   naqi_breakpoints: any[];
 }> {
-  return fetchResultJson('summary.json');
+  try {
+    return await fetchCached(`/api/summary?mode=${mode}`);
+  } catch {
+    const raw = await fetchCached<any>('/results/summary.json');
+    return {
+      generated_at: raw.generated_at,
+      summary: raw[mode] || raw.full,
+      data_dictionary: raw.data_dictionary || [],
+      naqi_breakpoints: raw.naqi_breakpoints || [],
+    };
+  }
 }
 
 export async function loadModuleResult<T = any>(moduleName: string, mode: ModeType): Promise<T> {
-  const bundle = await fetchResultJson<Record<ModeType, T>>(`${moduleName}.json`);
-  return bundle[mode] || bundle.full;
+  try {
+    const res = await fetchCached<{ mode: ModeType; module: string; data: T }>(
+      `/api/metrics?module=${encodeURIComponent(moduleName)}&mode=${mode}`
+    );
+    return res.data;
+  } catch {
+    const bundle = await fetchCached<Record<ModeType, T>>(`/results/${moduleName}.json`);
+    return bundle[mode] || bundle.full;
+  }
 }
 
 export async function loadLeaderboard(mode: ModeType): Promise<LeaderboardData> {
   return loadModuleResult<LeaderboardData>('leaderboard', mode);
 }
 
+export async function loadModelsInfo(mode: ModeType): Promise<any> {
+  return fetchCached(`/api/models?mode=${mode}`);
+}
+
 export async function loadDailyRecords(): Promise<DecodedDailyRow[]> {
-  const compact = await fetchResultJson<CompactDailyRecords>('daily_records.json');
+  const compact = await fetchCached<CompactDailyRecords>('/results/daily_records.json');
   return compact.rows.map((r) => ({
     city: compact.cities[r[0] as number] || 'Unknown',
     date: String(r[1]),
@@ -88,11 +119,11 @@ export async function predictWithVercelOrWeights(payload: Record<string, any>): 
       }
     }
   } catch {
-    // Fallback cleanly to exact precomputed weights below when running pure Vite static dev/preview
+    // Fallback cleanly to exact precomputed weights below
   }
 
   const mode: ModeType = payload.mode === 'sample' ? 'sample' : 'full';
-  const weightsBundle = await fetchResultJson<Record<ModeType, any>>('model_weights.json');
+  const weightsBundle = await fetchCached<Record<ModeType, any>>('/results/model_weights.json');
   const w = weightsBundle[mode] || weightsBundle.full;
 
   const feats: string[] = w.clf_features;

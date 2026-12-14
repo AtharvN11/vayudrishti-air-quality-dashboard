@@ -1,6 +1,17 @@
 const fs = require('fs');
 const path = require('path');
 
+function resolveResultsFile(filename) {
+  const candidates = [
+    path.resolve(__dirname, '..', 'public', 'results', filename),
+    path.join(process.cwd(), 'public', 'results', filename),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return candidates[0];
+}
+
 function softmax(logits) {
   const maxLogit = Math.max(...logits);
   const exps = logits.map((v) => Math.exp(v - maxLogit));
@@ -28,7 +39,7 @@ module.exports = function handler(req, res) {
   try {
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const mode = body.mode === 'sample' ? 'sample' : 'full';
-    const wPath = path.join(process.cwd(), 'public', 'results', 'model_weights.json');
+    const wPath = resolveResultsFile('model_weights.json');
     const w = JSON.parse(fs.readFileSync(wPath, 'utf8'))[mode];
 
     const feats = w.clf_features;
@@ -41,21 +52,18 @@ module.exports = function handler(req, res) {
 
     const xScaled = xRaw.map((v, i) => (v - w.clf_scaler_mean[i]) / (w.clf_scaler_scale[i] || 1));
 
-    // Logistic Regression (2A)
     const logits = w.lr_2a_coef.map(
       (row, cIdx) => row.reduce((acc, coef, fIdx) => acc + coef * xScaled[fIdx], w.lr_2a_intercept[cIdx])
     );
     const lrProbs = softmax(logits);
     const lrMaxIdx = lrProbs.indexOf(Math.max(...lrProbs));
 
-    // Decision Tree (6B Tuned)
     const featMap = {};
     feats.forEach((f, i) => {
       featMap[f] = xRaw[i];
     });
     const dtOut = traverseTree(w.dt_tuned_tree, featMap);
 
-    // Multi-Feature Linear Regression AQI estimate
     const reg = w.aqi_regression;
     const xRegScaled = reg.features.map((name, i) => {
       const rawVal = body[name] ?? body[name.replace('.', '_')] ?? null;

@@ -1,9 +1,20 @@
 const fs = require('fs');
 const path = require('path');
 
+function resolveResultsFile(filename) {
+  const candidates = [
+    path.resolve(__dirname, '..', 'public', 'results', filename),
+    path.join(process.cwd(), 'public', 'results', filename),
+  ];
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return candidates[0];
+}
+
 module.exports = function handler(req, res) {
   try {
-    const filePath = path.join(process.cwd(), 'public', 'results', 'summary.json');
+    const filePath = resolveResultsFile('summary.json');
     const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     const mode = req.query?.mode === 'sample' ? 'sample' : 'full';
     const city = req.query?.city;
@@ -16,6 +27,8 @@ module.exports = function handler(req, res) {
         filtered_city: city,
         city_metrics: cityGeo || null,
         summary,
+        data_dictionary: data.data_dictionary,
+        naqi_breakpoints: data.naqi_breakpoints,
       });
     }
     return res.status(200).json({
